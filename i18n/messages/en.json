@@ -1,0 +1,94 @@
+
+{
+  "common": {
+    "dashboard": "Dashboard",
+    "tickets": "Decision Tickets",
+    "weekly": "Weekly Review",
+    "monthly": "Monthly Close",
+    "upload": "CSV Upload",
+    "settings": "Settings",
+    "logout": "Logout",
+    "search": "Search...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "view_all": "View All",
+    "status": "Status",
+    "range_1d": "1D",
+    "range_7d": "7D"
+  },
+  "header": {
+    "toggle_to_ar": "العربية",
+    "toggle_to_en": "English"
+  },
+  "dashboard": {
+    "title": "Analytics Overview",
+    "spend_title": "Spend",
+    "revenue_title": "Revenue + Profit After Ads",
+    "poas_title": "POAS_A & Trend",
+    "gate_title": "Daily Gate",
+    "queue_title": "K/F/S Queue (Top 10)",
+    "health_title": "Data Health",
+    "pass": "PASS",
+    "fail": "FAIL",
+    "reason": "Reason",
+    "last_uploads": "Last uploads status",
+    "health_costs": "Cost Data",
+    "health_meta": "Meta",
+    "health_salla": "Salla",
+    "health_synced_2h": "Synced ~2h ago",
+    "health_synced_15m": "Synced ~15m ago",
+    "health_ok": "OK",
+    "health_warn": "Warning",
+    "health_pending": "Pending data processing",
+    "th_campaign": "Campaign",
+    "th_spend": "Spend",
+    "th_poas": "POAS",
+    "th_status": "Status",
+    "th_type": "Type",
+    "spend_vs_last_7d": "vs last 7D",
+    "revenue_7d": "Revenue (7D)",
+    "profit_after_ads_7d": "Profit after ads (7D)",
+    "margin_31": "Margin 31%",
+    "gate_reason_sample": "Sample: Conversion drop & higher CPA"
+  },
+  "tickets": {
+    "title": "Decision Tickets",
+    "type": "Decision Type",
+    "evidence": "Evidence",
+    "owner": "Owner",
+    "deadline": "Deadline",
+    "outcome": "Outcome",
+    "new_ticket": "New Ticket"
+  },
+  "upload": {
+    "title": "CSV Ingestion",
+    "meta_spend": "Meta Spend CSV",
+    "sales_summary": "Sales Summary CSV",
+    "drop_file": "Drop file here or click to upload",
+    "sync_info": "Last synchronized",
+    "validation": "Validation State",
+    "automation_tip_title": "Automation tip",
+    "automation_tip_body": "You can automate uploads later. For now, use manual CSV uploads to validate the pipeline."
+  },
+  "weekly": {
+  "title": "Weekly Review",
+  "executive_summary": {
+    "title": "Executive Summary"
+  },
+  "summary": {
+    "paragraph": "Overall performance was stable with minor efficiency improvements.",
+    "bullets": [
+      "POAS improved week-over-week.",
+      "Spend shifted toward higher-performing campaigns.",
+      "Decision tickets were created for anomalies."
+    ]
+  },
+  "stats": {
+    "avg_poas": "Avg POAS",
+    "total_spend": "Total Spend",
+    "new_tickets": "New Tickets",
+    "closure_rate": "Closure Rate",
+    "change_prefix": "WoW"
+  }
+}
+}

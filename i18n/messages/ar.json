@@ -1,0 +1,93 @@
+
+{
+  "common": {
+    "dashboard": "لوحة القيادة",
+    "tickets": "تذاكر القرار",
+    "weekly": "المراجعة الأسبوعية",
+    "monthly": "الإغلاق الشهري",
+    "upload": "تحميل ملفات CSV",
+    "settings": "الإعدادات",
+    "logout": "تسجيل الخروج",
+    "search": "بحث...",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "view_all": "عرض الكل",
+    "status": "الحالة",
+    "range_1d": "يوم",
+    "range_7d": "7 أيام"
+  },
+    "header": {
+    "toggle_to_ar": "العربية",
+    "toggle_to_en": "English"
+  },
+  "dashboard": {
+    "title": "نظرة عامة على التحليلات",
+    "spend_title": "الإنفاق",
+    "revenue_title": "الإيرادات + الربح بعد الإعلانات",
+    "poas_title": "POAS_A والاتجاه",
+    "gate_title": "البوابة اليومية",
+    "queue_title": "قائمة K/F/S (أعلى 10)",
+    "health_title": "صحة البيانات",
+    "pass": "ناجح",
+    "fail": "فاشل",
+    "reason": "السبب",
+    "last_uploads": "حالة آخر التحميلات",
+    "health_meta": "ميتا",
+    "health_salla": "سلة",
+    "health_synced_2h": "تمت المزامنة قبل حوالي ساعتين",
+    "health_synced_15m": "تمت المزامنة قبل حوالي 15 دقيقة",
+    "health_ok": "جيد",
+    "health_warn": "تحذير",
+    "health_costs": "بيانات التكاليف",
+    "health_pending": "البيانات قيد المعالجة",
+    "th_campaign": "الحملة",
+    "th_spend": "الإنفاق",
+    "th_poas": "POAS",
+    "th_status": "الحالة",
+    "th_type": "النوع",
+    "spend_vs_last_7d": "مقارنة بآخر 7 أيام",
+    "revenue_7d": "الإيراد (آخر 7 أيام)",
+    "profit_after_ads_7d": "الربح بعد الإعلانات (آخر 7 أيام)",
+    "margin_31": "هامش 31%",
+    "gate_reason_sample": "مثال: انخفاض التحويل وارتفاع تكلفة الاكتساب"
+  },
+  "tickets": {
+    "title": "تذاكر اتخاذ القرار",
+    "type": "نوع القرار",
+    "evidence": "الدليل",
+    "owner": "المالك",
+    "deadline": "الموعد النهائي",
+    "outcome": "النتيجة",
+    "new_ticket": "تذكرة جديدة"
+  },
+  "upload": {
+    "title": "استيعاب ملفات CSV",
+    "meta_spend": "ملف إنفاق ميتا CSV",
+    "sales_summary": "ملف ملخص المبيعات CSV",
+    "drop_file": "ضع الملف هنا أو انقر للتحميل",
+    "sync_info": "آخر مزامنة",
+    "validation": "حالة التحقق",
+    "automation_tip_title": "نصيحة للأتمتة",
+   "automation_tip_body": "تقدر تعمل أتمتة للرفع لاحقًا. حاليًا استخدم رفع CSV اليدوي للتأكد أن خط المعالجة شغال."
+  },"weekly": {
+  "title": "المراجعة الأسبوعية",
+  "executive_summary": {
+    "title": "ملخص تنفيذي"
+  },
+  "summary": {
+    "paragraph": "الأداء العام مستقر مع تحسن بسيط في الكفاءة.",
+    "bullets": [
+      "تحسن POAS مقارنة بالأسبوع السابق.",
+      "تم تحويل الإنفاق نحو الحملات الأعلى أداءً.",
+      "تم إنشاء تذاكر قرار للأنماط غير الطبيعية."
+    ]
+  },
+  "stats": {
+    "avg_poas": "متوسط POAS",
+    "total_spend": "إجمالي الإنفاق",
+    "new_tickets": "تذاكر جديدة",
+    "closure_rate": "معدل الإغلاق",
+    "change_prefix": "مقارنة أسبوعية"
+  }
+}
+}
