@@ -69,7 +69,8 @@
     "validation": "Validation State",
     "automation_tip_title": "Automation tip",
     "automation_tip_body": "You can automate uploads later. For now, use manual CSV uploads to validate the pipeline.",
-     "no_uploads_yet": "No uploads yet"
+     "no_uploads_yet": "No uploads yet",
+     "uploading": "Uploading..."
   },
   "weekly": {
   "title": "Weekly Review",
