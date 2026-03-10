@@ -4,7 +4,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter, usePathname } from 'next/navigation';
 import { Card } from '../../components/ui/Card';
-import { createSupabaseBrowser } from '@/lib/supabase/browser'
+import { createSupabaseBrowser } from '@/lib/supabase/browser';
+import { BarChart3, DollarSign, FileText, Info, UploadCloud } from 'lucide-react';
 
 type UploadKind = 'meta_spend' | 'sales_summary';
 
@@ -32,7 +33,6 @@ function formatNow() {
   }).format(new Date());
 }
 
-// Helper: استخراج locale من المسار الحالي /en/... أو /ar/...
 function getLocaleFromPath(pathname: string) {
   const seg = (pathname || '/').split('/').filter(Boolean)[0];
   return seg || 'en';
@@ -54,9 +54,10 @@ export const UploadPage: React.FC = () => {
     }),
     []
   );
-const supabase = useMemo(() => createSupabaseBrowser(), []);
+
+  const supabase = useMemo(() => createSupabaseBrowser(), []);
+
   async function ensureAuthAndTenantOrRedirect() {
-    // 1) session
     const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
     if (sessionErr) throw sessionErr;
 
@@ -66,7 +67,6 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
       return { ok: false as const };
     }
 
-    // 2) user + tenant
     const { data: userData, error: userErr } = await supabase.auth.getUser();
     if (userErr) throw userErr;
 
@@ -86,10 +86,8 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
   }
 
   async function uploadFile(kind: UploadKind, file: File) {
-    // امنع double-click لنفس النوع
     if (busyKind === kind) return;
 
-    // optimistic row
     const tempRow: UploadRow = {
       name: file.name,
       status: 'Uploading',
@@ -100,7 +98,6 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
     setBusyKind(kind);
 
     try {
-      // Auth + Tenant gate
       const gate = await ensureAuthAndTenantOrRedirect();
       if (!gate.ok) {
         setUploads((prev) => {
@@ -144,7 +141,7 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
 
       const rows = Number(data?.rows_total ?? data?.rows ?? data?.rowsTotal);
       const message =
-        (data?.warnings && Array.isArray(data.warnings) && data.warnings.length > 0)
+        data?.warnings && Array.isArray(data.warnings) && data.warnings.length > 0
           ? `Warnings: ${data.warnings.join(', ')}`
           : (data?.message as string | undefined);
 
@@ -173,9 +170,11 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
     }
   }
 
-  const UploadBlock: React.FC<UploadBlockProps> = ({ label, icon, kind, accept }) => {
+  const UploadBlock: React.FC<UploadBlockProps> = ({ label, kind, accept }) => {
     const inputRef = useRef<HTMLInputElement | null>(null);
     const isBusy = busyKind === kind;
+
+    const Icon = kind === 'meta_spend' ? BarChart3 : DollarSign;
 
     const onPick = () => inputRef.current?.click();
 
@@ -208,19 +207,19 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
         onDrop={isBusy ? undefined : onDrop}
         onDragOver={isBusy ? undefined : onDragOver}
         className={[
-          'border-2 border-dashed border-slate-200 rounded-xl p-8 flex flex-col items-center justify-center text-center hover:border-blue-300 hover:bg-blue-50/20 transition-all cursor-pointer group',
-          isBusy ? 'opacity-70 cursor-not-allowed' : '',
+          'group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#d5c7a3]/30 bg-white p-8 text-center transition-all duration-300 hover:border-[#b59c5c] hover:bg-[#fcfbf8]',
+          isBusy ? 'cursor-not-allowed opacity-70' : '',
         ].join(' ')}
         role="button"
         tabIndex={0}
       >
-        <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center text-2xl mb-4 group-hover:scale-110 transition-transform">
-          {icon}
+        <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#2c2c54] text-white shadow-sm transition-all duration-300 group-hover:bg-[#1f1f3f]">
+          <Icon size={28} strokeWidth={2.2} />
         </div>
 
-        <h3 className="text-sm font-semibold text-slate-900 mb-1">{label}</h3>
+        <h3 className="mb-1 text-sm font-semibold text-[#1a1a2e]">{label}</h3>
 
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[#2c2c54]/60">
           {isBusy ? t('upload.uploading') : t('upload.drop_file')}
         </p>
 
@@ -238,31 +237,37 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-slate-900">{t('upload.title')}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-[#1a1a2e]">{t('upload.title')}</h1>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <UploadBlock label={t('upload.meta_spend')} icon="📊" kind="meta_spend" />
-        <UploadBlock label={t('upload.sales_summary')} icon="💰" kind="sales_summary" />
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <UploadBlock label={t('upload.meta_spend')} icon="" kind="meta_spend" />
+        <UploadBlock label={t('upload.sales_summary')} icon="" kind="sales_summary" />
       </div>
 
-      <Card title={t('upload.validation')}>
+      <Card
+        title={t('upload.validation')}
+        className="!rounded-2xl !border !border-[#d5c7a3]/25 !bg-white !shadow-[0_12px_30px_rgba(17,24,39,0.05)]"
+      >
         <div className="space-y-4">
           {uploads.length === 0 ? (
-            <div className="text-xs text-slate-500">{t('upload.no_uploads_yet')}</div>
+            <div className="text-xs text-[#2c2c54]/60">{t('upload.no_uploads_yet')}</div>
           ) : (
             uploads.map((file, i) => (
               <div
                 key={`${file.name}-${file.date}-${i}`}
-                className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100"
+                className="flex items-center justify-between rounded-xl border border-[#d5c7a3]/15 bg-[#fcfbf8] p-3"
               >
                 <div className="flex items-center space-x-3 rtl:space-x-reverse">
-                  <div className="p-2 bg-white rounded shadow-sm">📄</div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{file.name}</p>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#d5c7a3]/20 bg-white shadow-sm">
+                    <FileText size={16} className="text-[#2c2c54]" />
+                  </div>
 
-                    <p className="text-[10px] text-slate-500">
+                  <div>
+                    <p className="text-sm font-medium text-[#1a1a2e]">{file.name}</p>
+
+                    <p className="text-[10px] text-[#2c2c54]/60">
                       {file.date}
                       {typeof file.rows === 'number' ? ` • ${file.rows} rows` : ''}
                       {file.message ? ` • ${file.message}` : ''}
@@ -272,12 +277,12 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
 
                 <span
                   className={[
-                    'text-[10px] font-bold px-2 py-1 rounded border',
+                    'rounded-full border px-2 py-1 text-[10px] font-bold',
                     file.status === 'Success'
-                      ? 'text-green-600 bg-green-50 border-green-100'
+                      ? 'border-green-100 bg-green-50 text-green-600'
                       : file.status === 'Failed'
-                        ? 'text-red-600 bg-red-50 border-red-100'
-                        : 'text-slate-700 bg-slate-100 border-slate-200',
+                        ? 'border-red-100 bg-red-50 text-red-600'
+                        : 'border-[#d5c7a3]/25 bg-[#e6dec5]/25 text-[#2c2c54]',
                   ].join(' ')}
                 >
                   {file.status}
@@ -288,13 +293,7 @@ const supabase = useMemo(() => createSupabaseBrowser(), []);
         </div>
       </Card>
 
-      <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start space-x-3 rtl:space-x-reverse">
-        <span className="text-blue-500 mt-0.5">ℹ️</span>
-        <div>
-          <h4 className="text-sm font-bold text-blue-900">{t('upload.automation_tip_title')}</h4>
-          <p className="text-xs text-blue-800 mt-1">{t('upload.automation_tip_body')}</p>
-        </div>
-      </div>
+     
     </div>
   );
 };

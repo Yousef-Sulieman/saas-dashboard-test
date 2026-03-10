@@ -1,10 +1,13 @@
-// src/lib/data/dashboard.ts
+// src\lib\data\dashboard.ts 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DashboardData, QueueRow, TrendPoint } from './types'
 import { daysAgo, toYmd } from './utils'
 import { fetchSpendDaily7d, aggregateSpend } from './spend'
 import { fetchSalesDaily7d, aggregateSales } from './sales'
 import { fetchHealth } from './health'
+
+//  decision engine
+import { decideKFSA } from '@/lib/decision/engine'
 
 export async function getDashboardData(supabase: SupabaseClient): Promise<DashboardData> {
   const today = toYmd(new Date())
@@ -15,14 +18,23 @@ export async function getDashboardData(supabase: SupabaseClient): Promise<Dashbo
   const spendAgg = aggregateSpend(spendRows, today)
 
   // 2) Sales
-  let salesAgg = { gross: 0, refunds: 0, discounts: 0, netTotal: 0, byDayNet: new Map<string, number>() }
-  try {
-    const salesRows = await fetchSalesDaily7d(supabase, from7d)
-    salesAgg = aggregateSales(salesRows)
-  } catch {
-    // view مش جاهز/فاضي → نخليه صفر
+  let salesAgg = {
+    gross: 0,
+    refunds: 0,
+    discounts: 0,
+    netTotal: 0,
+    byDayNet: new Map<string, number>(),
+    daysWithSales: 0,
+    hasSales: false,
   }
 
+try {
+  const salesRows = await fetchSalesDaily7d(supabase, from7d)
+  console.log('salesRows:', salesRows)
+  salesAgg = aggregateSales(salesRows)
+} catch (err) {
+  console.error('sales error:', err)
+}
   // 3) Derived KPIs
   const revenue7d = salesAgg.netTotal
   const spend7d = spendAgg.spend7d
@@ -48,19 +60,39 @@ export async function getDashboardData(supabase: SupabaseClient): Promise<Dashbo
     return { name: d, value: s > 0 ? net / s : 0 }
   })
 
-  // 5) Queue top campaigns by spend
+  // 5) OVERALL Decision Engine (KFSA + ALERT Gate)
+  const overall = decideKFSA({
+    spend7d,
+    revenue7d,
+    poas7d,
+
+    hasSpend: spendAgg.hasSpend,
+    hasSales: salesAgg.hasSales,
+
+    daysWithSpend: spendAgg.daysWithSpend,
+    daysWithSales: salesAgg.daysWithSales,
+  })
+
+  /**
+   * 6) Queue: top campaigns by spend
+   *
+   * Production-safe choice:
+   * - POAS = —
+   */
   const queueTop: QueueRow[] = Array.from(spendAgg.byCampaign.entries())
     .sort((a, b) => b[1] - a[1])
     .slice(0, 10)
     .map(([campaignKey, spend]) => ({
       name: campaignKey,
-      type: 'KEEP',
+      type: overall.decision,
+      gate: overall.gate,
+      reason: overall.reason,
       spend,
       poas: '—',
-      status: 'Active',
+      status: overall.gate === 'ALERT' ? 'Alert' : 'Active',
     }))
 
-  // 6) Health
+  // 7) Health
   const health = await fetchHealth(supabase)
 
   return {
@@ -77,6 +109,11 @@ export async function getDashboardData(supabase: SupabaseClient): Promise<Dashbo
 
     trendSpend7d,
     trendPoas7d,
+
+    gateStatus: overall.gate,
+    decisionType: overall.decision,
+    decisionReason: overall.reason,
+    decisionEvidence: overall.evidence,
 
     queueTop,
     health,

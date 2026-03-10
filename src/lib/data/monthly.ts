@@ -38,7 +38,7 @@ export async function fetchMonthlyCloseSummary(
     .single()
 
   if (error) {
-    // لو لسه مفيش بيانات للشهر → رجّع zeros بدل ما تكسر UI
+  
     return {
       month: monthDate,
       revenue_sar: 0,
@@ -66,12 +66,11 @@ export async function fetchFixedCosts(
   const monthDate = monthToFirstDay(monthYyyyMm)
 
   const { data, error } = await supabase
-    .from('mkt_fixed_costs_monthly') // ✅ if you expose table in public schema, else use RPC only
+    .from('mkt_fixed_costs_monthly') // if you expose table in public schema, else use RPC only
     .select('id,month,label,amount_sar,created_at,updated_at')
     .eq('month', monthDate)
     .order('label', { ascending: true })
 
-  // لو جدولك في inv schema ومش exposed في public، سيب الدالة دي مش مستخدمة
   if (error) return []
 
   return ((data ?? []) as any[]).map((r) => ({
@@ -84,9 +83,6 @@ export async function fetchFixedCosts(
   }))
 }
 
-/**
- * ✅ الطريق الرسمي (security definer) — نستخدم RPC
- */
 export async function upsertFixedCost(
   supabase: SupabaseClient,
   payload: { monthYyyyMm: string; label: string; amount_sar: number }

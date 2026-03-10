@@ -37,7 +37,6 @@ export default function MonthlyPage() {
 
   const [fixedCosts, setFixedCosts] = useState<FixedCost[]>([])
 
-  // Add cost modal
   const [openAdd, setOpenAdd] = useState(false)
   const [saving, setSaving] = useState(false)
   const [label, setLabel] = useState('')
@@ -51,7 +50,6 @@ export default function MonthlyPage() {
     setErr(null)
 
     try {
-      // ensure logged in + tenant selected
       const { data: s } = await supabase.auth.getSession()
       if (!s.session) throw new Error('Not logged in')
 
@@ -59,7 +57,6 @@ export default function MonthlyPage() {
       const tid = (u.user?.user_metadata as any)?.app_tenant_id ?? null
       if (!tid) throw new Error('No tenant selected')
 
-      // 1) summary
       const s1 = await fetchMonthlyCloseSummary(supabase, month)
       setSummary({
         revenue: s1.revenue_sar,
@@ -69,7 +66,6 @@ export default function MonthlyPage() {
         poas_b: s1.poas_b,
       })
 
-      // 2) breakdown from report RPC (so we don't need direct inv table access)
       const { data: rep, error: repErr } = await supabase.rpc('mkt_monthly_close_report', {
         p_month: `${month}-01`,
       })
@@ -79,14 +75,11 @@ export default function MonthlyPage() {
       const list: FixedCost[] = rows
         .filter((r) => r.fixed_label)
         .map((r) => ({
-          id: `${r.fixed_label}`, // label acts as key for UI, delete uses id needs real uuid (we'll fetch id via separate view later if you want)
+          id: `${r.fixed_label}`,
           label: String(r.fixed_label),
           amount_sar: Number(r.fixed_amount_sar ?? 0),
         }))
 
-      // NOTE: delete needs uuid id. For "full" delete, we should expose id via a view.
-      // For now: we implement delete by label with a new RPC or a public view.
-      // We'll do the correct way below: add a view to fetch ids.
       setFixedCosts(list)
 
       setLoading(false)
@@ -96,7 +89,6 @@ export default function MonthlyPage() {
     }
   }
 
-  // ✅ Correct way for delete: fetch fixed costs with ids via a view
   async function loadFixedWithIds() {
     const { data, error } = await supabase
       .from('v_mkt_fixed_costs_monthly')
@@ -182,22 +174,22 @@ export default function MonthlyPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-3 justify-between items-center">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Monthly Close</h1>
-          <p className="text-xs text-slate-500">Month: {month}</p>
+          <h1 className="text-2xl font-bold text-[#1a1a2e]">Monthly Close</h1>
+          <p className="text-xs text-[#2c2c54]/60">Month: {month}</p>
         </div>
 
-        <div className="flex gap-2 items-center">
+        <div className="flex items-center gap-2">
           <input
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="border border-slate-200 rounded-lg px-3 py-2 text-sm"
+            className="rounded-xl border border-[#d5c7a3]/30 bg-white px-3 py-2 text-sm text-[#1a1a2e] outline-none transition-all duration-300 focus:border-[#b59c5c] focus:ring-2 focus:ring-[#d5c7a3]/30"
           />
           <button
             onClick={onDownload}
-            className="px-4 py-2 bg-slate-900 text-white rounded-lg font-medium text-sm"
+            className="rounded-xl border border-[#2c2c54] bg-[#2c2c54] px-4 py-2 text-sm font-medium text-white transition-all duration-300 hover:bg-[#1f1f3f]"
           >
             Download Financial Report
           </button>
@@ -205,27 +197,33 @@ export default function MonthlyPage() {
       </div>
 
       {err && (
-        <div className="p-3 rounded-lg border border-red-100 bg-red-50 text-red-700 text-sm">
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {err}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card title="Fixed Costs Recap" className="lg:col-span-1">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card
+          title="Fixed Costs Recap"
+          className="lg:col-span-1 !rounded-2xl !border !border-[#d5c7a3]/25 !bg-white !shadow-[0_12px_30px_rgba(17,24,39,0.05)]"
+        >
           <div className="space-y-3">
-            {loading && <div className="text-sm text-slate-500">Loading...</div>}
+            {loading && <div className="text-sm text-[#2c2c54]/60">Loading...</div>}
 
             {!loading &&
               fixedCosts.map((c) => (
-                <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#d5c7a3]/15 bg-[#fcfbf8] px-3 py-2 text-sm"
+                >
                   <div className="min-w-0">
-                    <span className="text-slate-500 truncate block">{c.label}</span>
+                    <span className="block truncate text-[#2c2c54]/70">{c.label}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-900">{money(c.amount_sar)}</span>
+                    <span className="font-semibold text-[#1a1a2e]">{money(c.amount_sar)}</span>
                     <button
                       onClick={() => onDeleteFixedCost(c.id)}
-                      className="text-xs text-red-600 hover:underline"
+                      className="text-xs text-red-600 transition-colors hover:text-red-700"
                       title="Delete"
                     >
                       Delete
@@ -235,18 +233,18 @@ export default function MonthlyPage() {
               ))}
 
             {!loading && fixedCosts.length === 0 && (
-              <div className="text-sm text-slate-500">No fixed costs yet.</div>
+              <div className="text-sm text-[#2c2c54]/60">No fixed costs yet.</div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 flex justify-between">
-              <span className="font-bold text-slate-900 uppercase text-xs">Total Fixed</span>
-              <span className="font-bold text-slate-900">{loading ? '—' : money(summary.fixed)}</span>
+            <div className="flex justify-between border-t border-[#d5c7a3]/20 pt-3">
+              <span className="text-xs font-bold uppercase text-[#b59c5c]">Total Fixed</span>
+              <span className="font-bold text-[#1a1a2e]">{loading ? '—' : money(summary.fixed)}</span>
             </div>
 
             <div className="pt-3">
               <button
                 onClick={() => setOpenAdd(true)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="w-full rounded-xl border border-[#d5c7a3]/35 bg-[#fffdfa] px-3 py-2 text-sm font-semibold text-[#2c2c54] transition-all duration-300 hover:border-[#b59c5c] hover:bg-[#e6dec5]/20"
               >
                 + Add Fixed Cost
               </button>
@@ -254,37 +252,43 @@ export default function MonthlyPage() {
           </div>
         </Card>
 
-        <Card title="POAS_B Analysis" className="lg:col-span-2">
-          <div className="flex flex-col h-full">
-            <div className="grid grid-cols-2 gap-8 mb-6">
+        <Card
+          title="POAS_B Analysis"
+          className="lg:col-span-2 !rounded-2xl !border !border-[#d5c7a3]/25 !bg-white !shadow-[0_12px_30px_rgba(17,24,39,0.05)]"
+        >
+          <div className="flex h-full flex-col">
+            <div className="mb-6 grid grid-cols-2 gap-8">
               <div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Revenue (Monthly)</p>
-                <p className="text-2xl font-bold text-slate-900">{loading ? '—' : money(summary.revenue)}</p>
-                <p className="text-xs text-slate-500 mt-1">Ads Spend: {loading ? '—' : money(summary.spend)}</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#b59c5c]">
+                  Revenue (Monthly)
+                </p>
+                <p className="text-2xl font-bold text-[#1a1a2e]">{loading ? '—' : money(summary.revenue)}</p>
+                <p className="mt-1 text-xs text-[#2c2c54]/60">Ads Spend: {loading ? '—' : money(summary.spend)}</p>
               </div>
               <div>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Net (After All Costs)</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#b59c5c]">
+                  Net (After All Costs)
+                </p>
                 <p className={`text-2xl font-bold ${summary.net >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                   {loading ? '—' : money(summary.net)}
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="mt-1 text-xs text-[#2c2c54]/60">
                   Net = Revenue - Spend - Fixed
                 </p>
               </div>
             </div>
 
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-xs font-bold text-slate-500 uppercase">POAS_B Performance</span>
-                <span className="text-xs font-bold text-slate-900">
+            <div className="rounded-xl border border-[#d5c7a3]/20 bg-[#fcfbf8] p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase text-[#b59c5c]">POAS_B Performance</span>
+                <span className="text-xs font-bold text-[#1a1a2e]">
                   {summary.poas_b === null ? '—' : summary.poas_b.toFixed(2)} (Target {TARGET_POAS_B.toFixed(2)})
                 </span>
               </div>
 
-              <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                {/* bar width based on poas (cap at 200%) */}
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[#e6dec5]">
                 <div
-                  className="bg-blue-600 h-full"
+                  className={`h-full ${gatePass ? 'bg-[#b59c5c]' : 'bg-[#2c2c54]'}`}
                   style={{
                     width:
                       summary.poas_b === null
@@ -294,7 +298,7 @@ export default function MonthlyPage() {
                 />
               </div>
 
-              <p className="text-[10px] text-slate-500 mt-2">
+              <p className="mt-2 text-[10px] text-[#2c2c54]/60">
                 {summary.poas_b === null
                   ? 'Upload sales + spend and add fixed costs to compute POAS_B.'
                   : gatePass
@@ -306,50 +310,52 @@ export default function MonthlyPage() {
         </Card>
       </div>
 
-      {/* Add Fixed Cost Modal */}
       {openAdd && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-100">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Add Fixed Cost</h3>
-              <button onClick={() => setOpenAdd(false)} className="text-slate-400 hover:text-slate-600 p-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-[#d5c7a3]/25 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#d5c7a3]/20 p-5">
+              <h3 className="text-lg font-bold text-[#1a1a2e]">Add Fixed Cost</h3>
+              <button
+                onClick={() => setOpenAdd(false)}
+                className="p-2 text-[#2c2c54]/50 transition-colors hover:text-[#1a1a2e]"
+              >
                 ✕
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
-              <label className="text-sm block">
-                <span className="block text-slate-500 mb-1">Label</span>
+            <div className="space-y-4 p-5">
+              <label className="block text-sm">
+                <span className="mb-1 block text-[#2c2c54]/65">Label</span>
                 <input
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  className="w-full rounded-xl border border-[#d5c7a3]/30 px-3 py-2 text-[#1a1a2e] outline-none transition-all duration-300 focus:border-[#b59c5c] focus:ring-2 focus:ring-[#d5c7a3]/30"
                   placeholder="e.g. Salla Subscription"
                 />
               </label>
 
-              <label className="text-sm block">
-                <span className="block text-slate-500 mb-1">Amount (SAR)</span>
+              <label className="block text-sm">
+                <span className="mb-1 block text-[#2c2c54]/65">Amount (SAR)</span>
                 <input
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  className="w-full rounded-xl border border-[#d5c7a3]/30 px-3 py-2 text-[#1a1a2e] outline-none transition-all duration-300 focus:border-[#b59c5c] focus:ring-2 focus:ring-[#d5c7a3]/30"
                   placeholder="e.g. 500"
                 />
               </label>
             </div>
 
-            <div className="p-5 border-t border-slate-100 flex gap-3">
+            <div className="flex gap-3 border-t border-[#d5c7a3]/20 p-5">
               <button
                 onClick={() => setOpenAdd(false)}
-                className="flex-1 py-2.5 border border-slate-200 rounded-lg font-semibold text-slate-700"
+                className="flex-1 rounded-xl border border-[#d5c7a3]/35 bg-[#fffdfa] py-2.5 font-semibold text-[#2c2c54] transition-all duration-300 hover:border-[#b59c5c] hover:bg-[#e6dec5]/20"
                 disabled={saving}
               >
                 Cancel
               </button>
               <button
                 onClick={onCreateFixedCost}
-                className="flex-1 py-2.5 bg-blue-600 text-white rounded-lg font-semibold shadow-md disabled:opacity-60"
+                className="flex-1 rounded-xl bg-[#2c2c54] py-2.5 font-semibold text-white shadow-md transition-all duration-300 hover:bg-[#1f1f3f] disabled:opacity-60"
                 disabled={saving}
               >
                 {saving ? 'Saving...' : 'Add'}

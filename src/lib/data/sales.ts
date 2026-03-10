@@ -28,8 +28,11 @@ export function aggregateSales(rows: SalesDailyRow[]) {
   let netTotal = 0
 
   const byDayNet = new Map<string, number>()
+  const daySeen = new Set<string>()
 
   for (const r of rows) {
+    daySeen.add(r.date)
+
     const g = safeNum(r.gross_sales)
     const rf = safeNum(r.refunds)
     const disc = safeNum(r.discounts)
@@ -43,5 +46,9 @@ export function aggregateSales(rows: SalesDailyRow[]) {
     byDayNet.set(r.date, (byDayNet.get(r.date) ?? 0) + net)
   }
 
-  return { gross, refunds, discounts, netTotal, byDayNet }
+  // Signals for ALERT Gate
+  const daysWithSales = daySeen.size
+  const hasSales = rows.length > 0 && daysWithSales > 0
+
+  return { gross, refunds, discounts, netTotal, byDayNet, daysWithSales, hasSales }
 }

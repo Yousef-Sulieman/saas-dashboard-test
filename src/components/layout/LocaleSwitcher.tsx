@@ -8,8 +8,7 @@ export function LocaleSwitcher() {
   const locale = useLocale(); // 'en' | 'ar'
   const pathname = usePathname();
 
-  // pathname شكله: /en/dashboard
-  // هنبدّل أول segment بس
+
   const nextLocale = locale === 'en' ? 'ar' : 'en';
   const nextPath = pathname.replace(`/${locale}`, `/${nextLocale}`);
 

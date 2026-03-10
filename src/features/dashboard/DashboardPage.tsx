@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { createSupabaseBrowser } from '@/lib/supabase/browser'
 
-// ✅ data layer
 import { getDashboardData } from '@/lib/data/dashboard'
+import { providerLabel, timeAgo } from '@/lib/data/utils'
 
 import { Card } from '@/components/ui/Card'
 
@@ -19,30 +19,21 @@ import {
   CartesianGrid,
 } from 'recharts'
 
+import {
+  Wallet,
+  TrendingUp,
+  ShieldCheck,
+  Activity,
+  TicketPlus,
+  BarChart3,
+  CircleAlert,
+} from 'lucide-react'
+
+type KfsaDecision = 'KILL' | 'FIX' | 'SCALE' | 'ALERT'
+type GateStatus = 'PASS' | 'ALERT'
+
 function formatMoney(v: number) {
   return `${Math.round(v).toLocaleString()} SAR`
-}
-
-function timeAgo(iso?: string | null) {
-  if (!iso) return '—'
-  const t = new Date(iso).getTime()
-  if (!Number.isFinite(t)) return '—'
-  const now = Date.now()
-  const mins = Math.max(0, Math.round((now - t) / 60000))
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.round(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  const days = Math.round(hrs / 24)
-  return `${days}d ago`
-}
-
-function providerLabel(p?: string | null) {
-  const x = (p ?? '').toLowerCase()
-  if (x === 'meta') return 'Meta Ads'
-  if (x === 'salla' || x === 'sales') return 'Sales'
-  if (x === 'google') return 'Google Ads'
-  if (x === 'tiktok') return 'TikTok Ads'
-  return p ?? 'Provider'
 }
 
 function providerInitial(label?: string | null) {
@@ -50,47 +41,39 @@ function providerInitial(label?: string | null) {
   return x[0]?.toUpperCase() ?? 'P'
 }
 
-type QueueRow = {
-  name: string
-  type: 'KEEP' | 'FIX' | 'STOP'
-  spend: number
-  poas: string
-  status: string
-}
-
-type HealthUIRow = {
-  provider: string
-  lastSync: string | null // ✅ raw ISO
-  status: 'Healthy' | 'Warning'
+function decisionBadge(dec: KfsaDecision) {
+  if (dec === 'SCALE') return 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+  if (dec === 'FIX') return 'border border-amber-200 bg-amber-50 text-amber-700'
+  if (dec === 'KILL') return 'border border-rose-200 bg-rose-50 text-rose-700'
+  return 'border border-slate-200 bg-slate-100 text-slate-700'
 }
 
 export default function DashboardPage() {
   const t = useTranslations()
 
   const [range, setRange] = useState<'1D' | '7D'>('7D')
-
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
 
-  // Spend
   const [spend1d, setSpend1d] = useState(0)
   const [spend7d, setSpend7d] = useState(0)
 
-  // Sales/Profit/POAS/Gate
   const [revenue7d, setRevenue7d] = useState(0)
   const [profit7d, setProfit7d] = useState(0)
   const [margin7d, setMargin7d] = useState<number | null>(null)
   const [poas7d, setPoas7d] = useState<number | null>(null)
 
-  // chart data must have key "poas"
+  const [gateStatus, setGateStatus] = useState<GateStatus>('ALERT')
+  const [decisionType, setDecisionType] = useState<KfsaDecision>('ALERT')
+  const [decisionReason, setDecisionReason] = useState<string>('—')
+
   const [trendData, setTrendData] = useState<{ name: string; poas: number }[]>([])
 
-  const [queue, setQueue] = useState<QueueRow[]>([])
-  const [health, setHealth] = useState<HealthUIRow[]>([])
+  const [queue, setQueue] = useState<
+    { name: string; type: KfsaDecision; gate: GateStatus; spend: number; poas: string; status: string; reason: string }[]
+  >([])
 
-  // Gate (simple target)
-  const TARGET_POAS = 1.2
-  const gatePass = poas7d !== null && poas7d >= TARGET_POAS
+  const [health, setHealth] = useState<{ provider: string; lastSync: string | null; status: 'Healthy' | 'Warning' }[]>([])
 
   useEffect(() => {
     let mounted = true
@@ -101,7 +84,6 @@ export default function DashboardPage() {
 
       const supabase = createSupabaseBrowser()
 
-      // 1) session first
       const { data: s, error: sErr } = await supabase.auth.getSession()
       if (sErr) {
         if (!mounted) return
@@ -116,7 +98,6 @@ export default function DashboardPage() {
         return
       }
 
-      // 2) tenant required
       const { data: u, error: uErr } = await supabase.auth.getUser()
       if (uErr || !u.user) {
         if (!mounted) return
@@ -133,24 +114,22 @@ export default function DashboardPage() {
         return
       }
 
-      // 3) lib/data/dashboard.ts
       try {
         const data = await getDashboardData(supabase)
         if (!mounted) return
 
-        // Spend
         setSpend1d(data.spend1d ?? 0)
         setSpend7d(data.spend7d ?? 0)
 
-        // Sales/Profit
         setRevenue7d(data.revenue7d ?? 0)
         setProfit7d(data.profitAfterAds7d ?? 0)
         setMargin7d(typeof data.margin7d === 'number' ? data.margin7d : null)
-
-        // POAS
         setPoas7d(typeof data.poas7d === 'number' ? data.poas7d : null)
 
-        // ✅ Trend: use trendPoas7d
+        setGateStatus((data as any).gateStatus ?? 'ALERT')
+        setDecisionType((data as any).decisionType ?? 'ALERT')
+        setDecisionReason((data as any).decisionReason ?? '—')
+
         const sourceTrend = Array.isArray((data as any).trendPoas7d) ? (data as any).trendPoas7d : []
         const tdata = sourceTrend.map((p: any) => ({
           name: String(p.name ?? p.day ?? p.date ?? ''),
@@ -158,35 +137,27 @@ export default function DashboardPage() {
         }))
         setTrendData(tdata.length ? tdata : [{ name: '—', poas: 0 }])
 
-        // ✅ Queue: use queueTop
         const q = Array.isArray((data as any).queueTop)
           ? ((data as any).queueTop as any[]).map((r: any) => ({
-              name: String(r.name ?? r.campaign ?? r.campaign_key ?? 'UNKNOWN'),
-              type: (r.type as 'KEEP' | 'FIX' | 'STOP') ?? 'KEEP',
+              name: String(r.name ?? 'UNKNOWN'),
+              type: (r.type as KfsaDecision) ?? 'ALERT',
+              gate: (r.gate as GateStatus) ?? 'ALERT',
               spend: Number(r.spend ?? 0),
               poas: String(r.poas ?? '—'),
-              status: String(r.status ?? 'Active'),
+              status: String(r.status ?? '—'),
+              reason: String(r.reason ?? '—'),
             }))
           : []
         setQueue(q)
 
-        // ✅ Health: نخزن raw ISO هنا
         const h = Array.isArray((data as any).health)
           ? ((data as any).health as any[]).map((x: any) => ({
               provider: providerLabel(x.provider),
-              lastSync: (x.lastSync ?? x.created_at ?? x.updated_at ?? null) as string | null,
+              lastSync: (x.lastSync ?? null) as string | null,
               status: (x.status as 'Healthy' | 'Warning') ?? 'Warning',
             }))
           : []
-
-        setHealth(
-          h.length
-            ? h
-            : [
-                { provider: 'Meta Ads', lastSync: null, status: 'Warning' },
-                { provider: 'Sales', lastSync: null, status: 'Warning' },
-              ]
-        )
+        setHealth(h)
 
         setLoading(false)
       } catch (e: any) {
@@ -197,7 +168,6 @@ export default function DashboardPage() {
     }
 
     run()
-
     return () => {
       mounted = false
     }
@@ -206,191 +176,305 @@ export default function DashboardPage() {
   const spendShown = useMemo(() => (range === '1D' ? spend1d : spend7d), [range, spend1d, spend7d])
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold text-slate-900">{t('dashboard.title')}</h1>
-        <div className="flex space-x-2 rtl:space-x-reverse">
+    <div className="space-y-8">
+      {/* Top bar */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div>
+        
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#1a1a2e]">
+            {t('dashboard.title')}
+          </h1>
+       
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={() => setRange('1D')}
-            className={`px-4 py-2 text-sm rounded-lg shadow-sm font-medium border ${
-              range === '1D'
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white text-slate-900 border-slate-200'
-            }`}
+            onClick={async () => {
+              try {
+                const supabase = createSupabaseBrowser()
+                const { createTicketFromDecisionEngine } = await import('@/lib/data/tickets')
+                const res = await createTicketFromDecisionEngine(supabase)
+                alert(res.message)
+              } catch (e: any) {
+                alert(e?.message ?? 'Failed to generate ticket')
+              }
+            }}
+            className="group inline-flex items-center gap-2 rounded-2xl border border-[#2c2c54] bg-[#2c2c54] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(44,44,84,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1f1f3f] hover:shadow-[0_14px_32px_rgba(44,44,84,0.28)]"
           >
-            1D
+            <TicketPlus size={17} strokeWidth={2.2} />
+            Generate Ticket
           </button>
-          <button
-            onClick={() => setRange('7D')}
-            className={`px-4 py-2 text-sm rounded-lg shadow-sm font-medium border ${
-              range === '7D'
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-white text-slate-900 border-slate-200'
-            }`}
-          >
-            7D
-          </button>
+
+          <div className="inline-flex rounded-2xl border border-[#d5c7a3]/40 bg-white p-1 shadow-sm">
+            <button
+              onClick={() => setRange('1D')}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-300 ${
+                range === '1D'
+                  ? 'bg-[#b59c5c] text-white shadow-[0_8px_18px_rgba(181,156,92,0.28)]'
+                  : 'text-[#2c2c54] hover:bg-[#e6dec5]/30'
+              }`}
+            >
+              1D
+            </button>
+
+            <button
+              onClick={() => setRange('7D')}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-300 ${
+                range === '7D'
+                  ? 'bg-[#b59c5c] text-white shadow-[0_8px_18px_rgba(181,156,92,0.28)]'
+                  : 'text-[#2c2c54] hover:bg-[#e6dec5]/30'
+              }`}
+            >
+              7D
+            </button>
+          </div>
         </div>
       </div>
 
       {err && (
-        <div className="p-3 rounded-lg border border-red-100 bg-red-50 text-red-700 text-sm">
-          {err}
+        <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm">
+          <CircleAlert size={18} className="mt-0.5 shrink-0" />
+          <span>{err}</span>
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {/* Spend */}
-        <Card title={t('dashboard.spend_title')}>
-          <div className="flex flex-col space-y-4">
+      {/* KPI cards */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <Card className="rounded-3xl border border-[#d5c7a3]/30 bg-white shadow-[0_18px_45px_rgba(17,24,39,0.06)]">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">1D</p>
-              <p className="text-2xl font-bold text-slate-900">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#b59c5c]">
+                {t('dashboard.spend_title')}
+              </p>
+              <p className="mt-4 text-3xl font-bold text-[#1a1a2e]">
+                {loading ? '...' : formatMoney(spendShown)}
+              </p>
+              <p className="mt-2 text-xs text-[#2c2c54]/55">
+                Showing {range} range
+              </p>
+            </div>
+
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d5c7a3]/35 bg-[#e6dec5]/20 text-[#b59c5c]">
+              <Wallet size={20} strokeWidth={2.2} />
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-[#f8f6f0] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#2c2c54]/55">1D</p>
+              <p className="mt-2 text-lg font-bold text-[#1a1a2e]">
                 {loading ? '...' : formatMoney(spend1d)}
               </p>
             </div>
-            <div>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">7D</p>
-              <p className="text-2xl font-bold text-slate-900">
+
+            <div className="rounded-2xl bg-[#f8f6f0] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#2c2c54]/55">7D</p>
+              <p className="mt-2 text-lg font-bold text-[#1a1a2e]">
                 {loading ? '...' : formatMoney(spend7d)}
               </p>
-              <p className="text-xs text-slate-400 font-medium mt-1">
-                Showing: {range} ({loading ? '...' : formatMoney(spendShown)})
-              </p>
             </div>
           </div>
         </Card>
 
-        {/* Revenue + Profit */}
-        <Card title={t('dashboard.revenue_title')}>
-          <div className="flex flex-col space-y-4">
+        <Card className="rounded-3xl border border-[#d5c7a3]/30 bg-white shadow-[0_18px_45px_rgba(17,24,39,0.06)]">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">
-                Revenue (7D)
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#b59c5c]">
+                {t('dashboard.revenue_title')}
               </p>
-              <p className="text-2xl font-bold text-slate-900">
+              <p className="mt-4 text-3xl font-bold text-[#1a1a2e]">
                 {loading ? '...' : formatMoney(revenue7d)}
               </p>
-            </div>
-            <div className="pt-2 border-t border-slate-50">
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">
-                Profit After Ads (7D)
-              </p>
-              <p className="text-2xl font-bold text-blue-600">
-                {loading ? '...' : formatMoney(profit7d)}
-              </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Margin: {margin7d === null ? '—' : `${(margin7d * 100).toFixed(1)}%`}
+              <p className="mt-2 text-xs text-[#2c2c54]/55">
+                Revenue over 7 days
               </p>
             </div>
+
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d5c7a3]/35 bg-[#e6dec5]/20 text-[#b59c5c]">
+              <TrendingUp size={20} strokeWidth={2.2} />
+            </div>
+          </div>
+
+          <div className="mt-6 rounded-2xl bg-[#f8f6f0] p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#2c2c54]/55">
+              Profit After Ads
+            </p>
+            <p className="mt-2 text-2xl font-bold text-[#2c2c54]">
+              {loading ? '...' : formatMoney(profit7d)}
+            </p>
+            <p className="mt-2 text-xs text-[#2c2c54]/55">
+              Margin: {margin7d === null ? '—' : `${(margin7d * 100).toFixed(1)}%`}
+            </p>
           </div>
         </Card>
 
-        {/* POAS + Trend */}
-        <Card title={t('dashboard.poas_title')}>
-          <div className="h-24 mb-4">
-            <div className="flex items-baseline space-x-2 rtl:space-x-reverse">
-              <span className="text-3xl font-bold text-slate-900">
+        <Card className="rounded-3xl border border-[#d5c7a3]/30 bg-white shadow-[0_18px_45px_rgba(17,24,39,0.06)]">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#b59c5c]">
+                {t('dashboard.poas_title')}
+              </p>
+              <p className="mt-4 text-3xl font-bold text-[#1a1a2e]">
                 {poas7d === null ? '—' : poas7d.toFixed(2)}
-              </span>
-              <span className="text-sm text-slate-400 font-medium">
-                {poas7d === null ? '—' : `Target ${TARGET_POAS.toFixed(2)}`}
-              </span>
+              </p>
+              <p className="mt-2 text-xs text-[#2c2c54]/55">
+                7D performance trend
+              </p>
+            </div>
+
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d5c7a3]/35 bg-[#e6dec5]/20 text-[#b59c5c]">
+              <BarChart3 size={20} strokeWidth={2.2} />
             </div>
           </div>
 
-          <div className="h-32 w-full min-w-0">
+          <div className="mt-6 h-32 w-full min-w-0 overflow-hidden rounded-2xl bg-[#fcfbf8] p-2">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ece6d8" />
                 <XAxis dataKey="name" hide />
                 <YAxis hide domain={['auto', 'auto']} />
-                <Tooltip />
-                <Line type="monotone" dataKey="poas" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 16,
+                    border: '1px solid #d5c7a3',
+                    backgroundColor: '#fffdfa',
+                    color: '#1a1a2e',
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="poas"
+                  stroke="#b59c5c"
+                  strokeWidth={3}
+                  dot={false}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        {/* Gate */}
-        <Card title={t('dashboard.gate_title')}>
-          <div className="flex flex-col items-center justify-center py-6">
-            <div
-              className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${
-                gatePass ? 'bg-green-100' : 'bg-amber-100'
-              }`}
-            >
-              <span className={`text-2xl font-bold ${gatePass ? 'text-green-700' : 'text-amber-700'}`}>
-                {poas7d === null ? '—' : gatePass ? '✓' : '!'}
-              </span>
-            </div>
-            <div className="text-center">
-              <span
-                className={`px-3 py-1 text-xs font-bold rounded-full border ${
-                  poas7d === null
-                    ? 'bg-slate-50 text-slate-700 border-slate-100'
-                    : gatePass
-                    ? 'bg-green-50 text-green-700 border-green-100'
-                    : 'bg-amber-50 text-amber-700 border-amber-100'
-                }`}
-              >
-                {poas7d === null ? 'HOLD' : gatePass ? 'PASS' : 'HOLD'}
-              </span>
-
-              <p className="mt-3 text-sm text-slate-600">
-                <span className="font-semibold">{t('dashboard.reason')}:</span>{' '}
-                {poas7d === null
-                  ? 'Gate pending (no data)'
-                  : gatePass
-                  ? `POAS (${poas7d.toFixed(2)}) ≥ Target (${TARGET_POAS.toFixed(2)})`
-                  : `POAS (${poas7d.toFixed(2)}) < Target (${TARGET_POAS.toFixed(2)})`}
+        <Card className="rounded-3xl border border-[#d5c7a3]/30 bg-white shadow-[0_18px_45px_rgba(17,24,39,0.06)]">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#b59c5c]">
+                {t('dashboard.gate_title')}
+              </p>
+              <p className="mt-4 text-3xl font-bold text-[#1a1a2e]">
+                {loading ? '...' : gateStatus}
+              </p>
+              <p className="mt-2 text-xs text-[#2c2c54]/55">
+                Current gate evaluation
               </p>
             </div>
+
+            <div
+              className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl border ${
+                gateStatus === 'PASS'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-600'
+                  : 'border-amber-200 bg-amber-50 text-amber-600'
+              }`}
+            >
+              <ShieldCheck size={20} strokeWidth={2.2} />
+            </div>
+          </div>
+
+          <div className="mt-6 rounded-2xl bg-[#f8f6f0] p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span
+                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                  gateStatus === 'PASS'
+                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border border-amber-200 bg-amber-50 text-amber-700'
+                }`}
+              >
+                {loading ? '…' : gateStatus}
+              </span>
+
+              <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${decisionBadge(decisionType)}`}>
+                {loading ? '…' : decisionType}
+              </span>
+            </div>
+
+            <p className="mt-4 text-sm leading-6 text-[#2c2c54]/75">
+              <span className="font-semibold text-[#1a1a2e]">{t('dashboard.reason')}:</span>{' '}
+              {loading ? '…' : decisionReason}
+            </p>
           </div>
         </Card>
+      </div>
 
-        {/* Queue */}
-        <Card title={t('dashboard.queue_title')} className="lg:col-span-2">
+      {/* Main lower grid */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2 rounded-3xl border border-[#d5c7a3]/30 bg-white shadow-[0_18px_45px_rgba(17,24,39,0.06)]">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#b59c5c]">
+                {t('dashboard.queue_title')}
+              </p>
+              <h3 className="mt-2 text-xl font-bold text-[#1a1a2e]">
+                Decision Queue
+              </h3>
+            </div>
+
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d5c7a3]/35 bg-[#e6dec5]/20 text-[#b59c5c]">
+              <Activity size={19} strokeWidth={2.2} />
+            </div>
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-start">
-              <thead className="text-slate-500 border-b border-slate-100">
-                <tr>
-                  <th className="pb-3 font-medium text-start">Campaign</th>
-                  <th className="pb-3 font-medium text-start">Type</th>
-                  <th className="pb-3 font-medium text-end">Spend</th>
-                  <th className="pb-3 font-medium text-end">POAS</th>
-                  <th className="pb-3 font-medium text-center">Status</th>
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="border-b border-[#eee7d7] text-[#2c2c54]/65">
+                  <th className="pb-4 text-start font-semibold">Campaign</th>
+                  <th className="pb-4 text-start font-semibold">Decision</th>
+                  <th className="pb-4 text-start font-semibold">Gate</th>
+                  <th className="pb-4 text-end font-semibold">Spend</th>
+                  <th className="pb-4 text-end font-semibold">POAS</th>
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-50">
+              <tbody className="divide-y divide-[#f3eee3]">
                 {(loading ? [] : queue).map((row, i) => (
-                  <tr key={i} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="py-3 font-medium text-slate-900">{row.name}</td>
-                    <td className="py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          row.type === 'KEEP'
-                            ? 'bg-green-100 text-green-700'
-                            : row.type === 'FIX'
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-red-100 text-red-700'
-                        }`}
-                      >
+                  <tr key={i} className="transition-colors duration-300 hover:bg-[#fcfbf8]">
+                    <td className="py-4">
+                      <div>
+                        <p className="font-semibold text-[#1a1a2e]">{row.name}</p>
+                        <p className="mt-1 text-xs text-[#2c2c54]/50">{row.status}</p>
+                      </div>
+                    </td>
+
+                    <td className="py-4">
+                      <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${decisionBadge(row.type)}`}>
                         {row.type}
                       </span>
                     </td>
-                    <td className="py-3 text-end text-slate-600">{formatMoney(row.spend)}</td>
-                    <td className="py-3 text-end text-slate-900 font-semibold">{row.poas}</td>
-                    <td className="py-3 text-center">
-                      <span className="w-2 h-2 rounded-full bg-green-500 inline-block"></span>
+
+                    <td className="py-4">
+                      <span
+                        className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                          row.gate === 'PASS'
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : 'border border-amber-200 bg-amber-50 text-amber-700'
+                        }`}
+                        title={row.reason}
+                      >
+                        {row.gate}
+                      </span>
+                    </td>
+
+                    <td className="py-4 text-end font-medium text-[#2c2c54]">
+                      {formatMoney(row.spend)}
+                    </td>
+
+                    <td className="py-4 text-end font-bold text-[#1a1a2e]">
+                      {row.poas}
                     </td>
                   </tr>
                 ))}
 
                 {!loading && queue.length === 0 && (
                   <tr>
-                    <td className="py-4 text-slate-500" colSpan={5}>
+                    <td className="py-6 text-sm text-[#2c2c54]/55" colSpan={5}>
                       No campaigns data yet (upload spend CSV first).
                     </td>
                   </tr>
@@ -400,24 +484,44 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        {/* Data Health */}
-        <Card title={t('dashboard.health_title')}>
-          <div className="space-y-4">
+        <Card className="rounded-3xl border border-[#d5c7a3]/30 bg-white shadow-[0_18px_45px_rgba(17,24,39,0.06)]">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#b59c5c]">
+                {t('dashboard.health_title')}
+              </p>
+              <h3 className="mt-2 text-xl font-bold text-[#1a1a2e]">
+                Data Health
+              </h3>
+            </div>
+
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d5c7a3]/35 bg-[#e6dec5]/20 text-[#b59c5c]">
+              <ShieldCheck size={19} strokeWidth={2.2} />
+            </div>
+          </div>
+
+          <div className="space-y-3">
             {(loading ? [] : health).map((h, idx) => (
-              <div key={idx} className="flex items-center justify-between">
+              <div
+                key={idx}
+                className="flex items-center justify-between rounded-2xl border border-[#eee7d7] bg-[#fcfbf8] p-3 transition-all duration-300 hover:border-[#d5c7a3]/50"
+              >
                 <div className="flex items-center space-x-3 rtl:space-x-reverse">
-                  <div className="w-8 h-8 rounded bg-blue-50 flex items-center justify-center text-blue-500">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#d5c7a3]/35 bg-[#e6dec5]/25 text-sm font-bold text-[#2c2c54]">
                     {providerInitial(h.provider)}
                   </div>
+
                   <div>
-                    <p className="text-xs font-semibold text-slate-900">{h.provider}</p>
-                    <p className="text-[10px] text-slate-400">Synced {timeAgo(h.lastSync)}</p>
+                    <p className="text-sm font-semibold text-[#1a1a2e]">{h.provider}</p>
+                    <p className="text-xs text-[#2c2c54]/55">Synced {timeAgo(h.lastSync)}</p>
                   </div>
                 </div>
 
                 <span
-                  className={`text-[10px] font-bold uppercase ${
-                    h.status === 'Healthy' ? 'text-green-600' : 'text-amber-500'
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                    h.status === 'Healthy'
+                      ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border border-amber-200 bg-amber-50 text-amber-700'
                   }`}
                 >
                   {h.status}
@@ -426,7 +530,9 @@ export default function DashboardPage() {
             ))}
 
             {!loading && health.length === 0 && (
-              <div className="text-xs text-slate-500">No import runs yet.</div>
+              <div className="rounded-2xl border border-[#eee7d7] bg-[#fcfbf8] p-4 text-sm text-[#2c2c54]/55">
+                No import runs yet.
+              </div>
             )}
           </div>
         </Card>

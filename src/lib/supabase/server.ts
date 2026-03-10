@@ -7,23 +7,15 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
 /**
- * ✅ Server Components ONLY
- * Read cookies فقط
+ * Server Components
  */
-export function createSupabaseServerComponent() {
-  const cookieStore = cookies()
+export async function createSupabaseServerComponent() {
+  const cookieStore = await cookies()
 
   return createServerClient(url, anon, {
     cookies: {
       get(name: string) {
-        // ✅ robust: supports both Next cookieStore and plain object
-        const c: any = cookieStore as any
-
-        if (c?.get) return c.get(name)?.value
-
-        // fallback لو رجع object عادي
-        const v = c?.[name]
-        return typeof v === 'string' ? v : undefined
+        return cookieStore.get(name)?.value
       },
     },
     auth: {
@@ -33,12 +25,12 @@ export function createSupabaseServerComponent() {
     },
   })
 }
+
 /**
- * ✅ Route Handlers / Server Actions ONLY
- * مسموح تعديل cookies هنا
+ * Route Handlers / Server Actions
  */
-export function createSupabaseRouteHandler() {
-  const cookieStore = cookies() as any
+export async function createSupabaseRouteHandler() {
+  const cookieStore = await cookies()
 
   return createServerClient(url, anon, {
     cookies: {

@@ -113,35 +113,43 @@ export const WeeklyPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">{t('weekly.title')}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-[#1a1a2e]">{t('weekly.title')}</h1>
+      </div>
 
       {err && (
-        <div className="p-3 rounded-lg border border-red-100 bg-red-50 text-red-700 text-sm">
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {err}
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         {loading &&
           Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i} className="!p-4">
-              <div className="h-3 w-28 bg-slate-100 rounded" />
-              <div className="h-6 w-24 bg-slate-100 rounded mt-3" />
-              <div className="h-3 w-16 bg-slate-100 rounded mt-3" />
+            <Card
+              key={i}
+              className="!rounded-2xl !border !border-[#d5c7a3]/25 !bg-white !p-4 !shadow-[0_12px_30px_rgba(17,24,39,0.05)]"
+            >
+              <div className="h-3 w-28 rounded bg-[#e6dec5]/35" />
+              <div className="mt-3 h-6 w-24 rounded bg-[#2c2c54]/10" />
+              <div className="mt-3 h-3 w-16 rounded bg-[#e6dec5]/35" />
             </Card>
           ))}
 
         {!loading &&
           stats.map((stat, i) => (
-            <Card key={i} className="!p-4">
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+            <Card
+              key={i}
+              className="!rounded-2xl !border !border-[#d5c7a3]/25 !bg-white !p-4 !shadow-[0_12px_30px_rgba(17,24,39,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:!border-[#b59c5c]/45 hover:!shadow-[0_16px_36px_rgba(44,44,84,0.08)]"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#b59c5c]">
                 {t(stat.labelKey)}
               </p>
 
-              <p className="text-xl font-bold text-slate-900 mt-1">{stat.val}</p>
+              <p className="mt-1 text-xl font-bold text-[#1a1a2e]">{stat.val}</p>
 
               <p
-                className={`text-[10px] font-bold mt-1 ${
+                className={`mt-1 text-[10px] font-bold ${
                   stat.change.startsWith('+') ? 'text-green-600' : 'text-red-600'
                 }`}
               >
@@ -151,11 +159,14 @@ export const WeeklyPage: React.FC = () => {
           ))}
       </div>
 
-      <Card title={t('weekly.executive_summary.title')}>
-        <div className="prose prose-sm max-w-none text-slate-600 space-y-4">
-          <p>{t('weekly.summary.paragraph')}</p>
+      <Card
+        title={t('weekly.executive_summary.title')}
+        className="!rounded-2xl !border !border-[#d5c7a3]/25 !bg-white !shadow-[0_12px_30px_rgba(17,24,39,0.05)]"
+      >
+        <div className="space-y-4 text-sm text-[#2c2c54]/80">
+          <p className="leading-7">{t('weekly.summary.paragraph')}</p>
 
-          <ul className="list-disc ps-5 space-y-1">
+          <ul className="list-disc space-y-1 ps-5 marker:text-[#b59c5c]">
             {bullets.map((item, idx) => (
               <li key={idx}>{item}</li>
             ))}

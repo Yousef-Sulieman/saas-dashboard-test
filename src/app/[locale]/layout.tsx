@@ -2,7 +2,7 @@ import {NextIntlClientProvider, hasLocale} from 'next-intl';
 import {setRequestLocale} from 'next-intl/server';
 import {notFound} from 'next/navigation';
 import {routing} from './../../../i18n/routing';
-import AppShell from '@/components/layout/AppShell';
+
 import { Montserrat, Cairo } from "next/font/google";
 
 const montserrat = Montserrat({
@@ -38,10 +38,10 @@ export default async function LocaleLayout({children, params}: Props) {
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
 
   return (
-    <html lang={locale} dir={dir}>
-      <body  className={`${montserrat.variable} ${arabicFont.variable}`}>
+    <html lang={locale} dir={dir}  className={`${montserrat.variable} ${arabicFont.variable}`}>
+      <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <AppShell>{children}</AppShell>
+        {children}
         </NextIntlClientProvider>
       </body>
     </html>

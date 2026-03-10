@@ -34,7 +34,7 @@ export async function fetchHealth(supabase: SupabaseClient): Promise<HealthRow[]
 
       return {
         provider: providerLabel(r.provider),
-        lastSync: r.created_at ?? null, // ✅ raw ISO
+        lastSync: r.created_at ?? null, // raw ISO
         status: ok ? 'Healthy' : 'Warning',
       }
     })

@@ -40,5 +40,9 @@ export function aggregateSpend(rows: SpendDailyRow[], todayYmd: string) {
     byCampaign.set(ck, (byCampaign.get(ck) ?? 0) + spend)
   }
 
-  return { spend1d, spend7d, byDay, byCampaign }
+  //  Signals for ALERT Gate
+  const daysWithSpend = Array.from(byDay.values()).filter((v) => v > 0).length
+  const hasSpend = rows.length > 0 && (spend7d > 0 || daysWithSpend > 0)
+
+  return { spend1d, spend7d, byDay, byCampaign, daysWithSpend, hasSpend }
 }

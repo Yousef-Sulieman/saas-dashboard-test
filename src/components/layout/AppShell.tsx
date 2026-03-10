@@ -23,7 +23,7 @@ export default function AppShell({children}: {children: React.ReactNode}) {
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50">
+      <div className="flex-1 flex flex-col h-full overflow-hidden ">
         <Header
           searchPlaceholder={tCommon('search')}
           localeLabel={locale === 'en' ? tHeader('toggle_to_ar') : tHeader('toggle_to_en')}
