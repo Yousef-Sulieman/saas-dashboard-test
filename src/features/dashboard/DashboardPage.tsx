@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { createSupabaseBrowser } from '@/lib/supabase/browser'
 
@@ -27,10 +27,17 @@ import {
   TicketPlus,
   BarChart3,
   CircleAlert,
+  CheckCircle2,
+  X,
 } from 'lucide-react'
 
 type KfsaDecision = 'KILL' | 'FIX' | 'SCALE' | 'ALERT'
 type GateStatus = 'PASS' | 'ALERT'
+
+type ToastState = {
+  type: 'success' | 'error'
+  message: string
+} | null
 
 function formatMoney(v: number) {
   return `${Math.round(v).toLocaleString()} SAR`
@@ -54,6 +61,7 @@ export default function DashboardPage() {
   const [range, setRange] = useState<'1D' | '7D'>('7D')
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState<string | null>(null)
+  const [ticketBusy, setTicketBusy] = useState(false)
 
   const [spend1d, setSpend1d] = useState(0)
   const [spend7d, setSpend7d] = useState(0)
@@ -74,6 +82,38 @@ export default function DashboardPage() {
   >([])
 
   const [health, setHealth] = useState<{ provider: string; lastSync: string | null; status: 'Healthy' | 'Warning' }[]>([])
+  const [toast, setToast] = useState<ToastState>(null)
+
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const showToast = (type: 'success' | 'error', message: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+    }
+
+    setToast({ type, message })
+
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 3200)
+  }
+
+  const closeToast = () => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
+    setToast(null)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -175,34 +215,80 @@ export default function DashboardPage() {
 
   const spendShown = useMemo(() => (range === '1D' ? spend1d : spend7d), [range, spend1d, spend7d])
 
+  const handleGenerateTicket = async () => {
+    if (ticketBusy) return
+
+    try {
+      setTicketBusy(true)
+      const supabase = createSupabaseBrowser()
+      const { createTicketFromDecisionEngine } = await import('@/lib/data/tickets')
+      const res = await createTicketFromDecisionEngine(supabase)
+      showToast('success', res.message || 'Ticket generated successfully')
+    } catch (e: any) {
+      showToast('error', e?.message ?? 'Failed to generate ticket')
+    } finally {
+      setTicketBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-8">
+      {toast && (
+        <div className="pointer-events-none fixed inset-x-0 top-4 z-[100] flex justify-center px-4">
+          <div
+            className={`pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border px-4 py-3 shadow-[0_20px_50px_rgba(17,24,39,0.14)] backdrop-blur-sm transition-all duration-300 ${
+              toast.type === 'success'
+                ? 'border-emerald-200 bg-white/95 text-emerald-700'
+                : 'border-rose-200 bg-white/95 text-rose-700'
+            }`}
+          >
+            <div
+              className={`mt-0.5 shrink-0 ${
+                toast.type === 'success' ? 'text-emerald-600' : 'text-rose-600'
+              }`}
+            >
+              {toast.type === 'success' ? (
+                <CheckCircle2 size={18} strokeWidth={2.3} />
+              ) : (
+                <CircleAlert size={18} strokeWidth={2.3} />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">
+                {toast.type === 'success' ? 'Success' : 'Something went wrong'}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-[#2c2c54]/80">{toast.message}</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={closeToast}
+              className="shrink-0 rounded-xl p-1 text-[#2c2c54]/45 transition hover:bg-black/5 hover:text-[#1a1a2e]"
+              aria-label="Close notification"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top bar */}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
-        
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#1a1a2e]">
             {t('dashboard.title')}
           </h1>
-       
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={async () => {
-              try {
-                const supabase = createSupabaseBrowser()
-                const { createTicketFromDecisionEngine } = await import('@/lib/data/tickets')
-                const res = await createTicketFromDecisionEngine(supabase)
-                alert(res.message)
-              } catch (e: any) {
-                alert(e?.message ?? 'Failed to generate ticket')
-              }
-            }}
-            className="group inline-flex items-center gap-2 rounded-2xl border border-[#2c2c54] bg-[#2c2c54] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(44,44,84,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1f1f3f] hover:shadow-[0_14px_32px_rgba(44,44,84,0.28)]"
+            onClick={handleGenerateTicket}
+            disabled={ticketBusy}
+            className="group inline-flex items-center gap-2 rounded-2xl border border-[#2c2c54] bg-[#2c2c54] px-4 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(44,44,84,0.18)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#1f1f3f] hover:shadow-[0_14px_32px_rgba(44,44,84,0.28)] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
           >
             <TicketPlus size={17} strokeWidth={2.2} />
-            Generate Ticket
+            {ticketBusy ? 'Generating...' : 'Generate Ticket'}
           </button>
 
           <div className="inline-flex rounded-2xl border border-[#d5c7a3]/40 bg-white p-1 shadow-sm">
