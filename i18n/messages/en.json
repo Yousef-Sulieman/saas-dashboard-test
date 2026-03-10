@@ -68,7 +68,8 @@
     "sync_info": "Last synchronized",
     "validation": "Validation State",
     "automation_tip_title": "Automation tip",
-    "automation_tip_body": "You can automate uploads later. For now, use manual CSV uploads to validate the pipeline."
+    "automation_tip_body": "You can automate uploads later. For now, use manual CSV uploads to validate the pipeline.",
+     "no_uploads_yet": "No uploads yet"
   },
   "weekly": {
   "title": "Weekly Review",
